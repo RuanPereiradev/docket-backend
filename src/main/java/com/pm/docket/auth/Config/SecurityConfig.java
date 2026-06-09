@@ -1,5 +1,6 @@
 package com.pm.docket.auth.Config;
 
+import com.pm.docket.auth.Security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

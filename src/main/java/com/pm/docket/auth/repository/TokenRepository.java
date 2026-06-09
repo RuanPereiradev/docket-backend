@@ -37,22 +37,22 @@ public class TokenRepository {
             String refreshToken,
             long accessTokenExpiration,
             long refreshTokenExpiration) {
-        String accessKey = ACCESS_TOKEN_KEY + ":" + username;
+        String accessKey = ACCESS_TOKEN_KEY_PREFIX + ":" + username;
         redisTemplate.opsForValue().set(accessKey, accessToken);
         redisTemplate.expire(accessKey, accessTokenExpiration, TimeUnit.MILLISECONDS);
 
-        String refreshKey = REFRESH_TOKEN_KEY + ":" + username;
+        String refreshKey = ACCESS_TOKEN_KEY_PREFIX + ":" + username;
         redisTemplate.opsForValue().set(refreshKey, refreshToken);
         redisTemplate.expire(refreshKey, refreshTokenExpiration, TimeUnit.MILLISECONDS);
     }
 
     public String getAccessToken(String username) {
-        String accessKey = ACCESS_TOKEN_KEY + ":" + username;
+        String accessKey = ACCESS_TOKEN_KEY_PREFIX + ":" + username;
         return getToken(accessKey);
     }
 
     public String getRefreshToken(String username) {
-        String refreshKey = REFRESH_TOKEN_KEY + ":" + username;
+        String refreshKey = ACCESS_TOKEN_KEY_PREFIX + ":" + username;
         return getToken(refreshKey);
     }
 
