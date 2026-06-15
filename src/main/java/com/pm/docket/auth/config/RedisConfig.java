@@ -1,4 +1,4 @@
-package com.pm.docket.auth.Config;
+package com.pm.docket.auth.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,15 +20,11 @@ public class RedisConfig {
     public RedisTemplate<String, Object> redisTemplate(){
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(redisConnectionFactory());
-
-
         template.setKeySerializer(new StringRedisSerializer());
-        template.setValueSerializer(GenericJacksonJsonRedisSerializer.builder().build());        template.setHashKeySerializer(new StringRedisSerializer());
+        template.setValueSerializer(GenericJacksonJsonRedisSerializer.builder().build());
+        template.setHashKeySerializer(new StringRedisSerializer());
         template.setHashValueSerializer(GenericJacksonJsonRedisSerializer.builder().build());
-
+        template.afterPropertiesSet();
         return template;
-
     }
-
-
 }

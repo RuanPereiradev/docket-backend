@@ -1,4 +1,4 @@
-package com.pm.docket.auth.dto;
+package com.pm.docket.auth.dto.response;
 
 public record TokenPair(
         String accessToken,

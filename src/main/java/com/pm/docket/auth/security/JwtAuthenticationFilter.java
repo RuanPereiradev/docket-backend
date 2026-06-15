@@ -1,4 +1,4 @@
-package com.pm.docket.auth.Security;
+package com.pm.docket.auth.security;
 
 import com.pm.docket.auth.repository.TokenRepository;
 import jakarta.servlet.FilterChain;
@@ -25,6 +25,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtTokenProvider tokenProvider;
     private final UserDetailsService userDetailsService;
     private final TokenRepository tokenRepository;
+
+    @Override
+    public boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return path.startsWith("/api/auth/");
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException{

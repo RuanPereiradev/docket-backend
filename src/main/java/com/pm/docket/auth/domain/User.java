@@ -20,7 +20,7 @@ import java.util.UUID;
 @Builder
 @Entity(name = "users")
 @Table(name = "tb_users")
-public class User implements UserDetails {
+public class User{
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -33,6 +33,20 @@ public class User implements UserDetails {
     @Column(name = "password", nullable = false)
     private String password;
 
+    @Enumerated(EnumType.STRING)
+    private Role role;
+
+    @Column(
+            name = "mfa_enable",
+            columnDefinition = "boolean default false"
+    )
+    private boolean mfaEnable;
+
+    @Column(
+            name = "mfa_secret"
+    )
+    private String mfaSecret;
+
     @NotBlank(message = "Email is required")
     @Column(name = "email", nullable = false)
     @Email(message = "Invalid email format")
@@ -43,6 +57,7 @@ public class User implements UserDetails {
 
     @UpdateTimestamp
     private Instant updatedAt;
+
 
     @PrePersist
     public void onCreate() {
@@ -60,28 +75,4 @@ public class User implements UserDetails {
         }
     }
 
-    @Override
-    public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of();
-    }
-
-    @Override
-    public boolean isAccountNonExpired() {
-        return true;
-    }
-
-    @Override
-    public boolean isAccountNonLocked() {
-        return true;
-    }
-
-    @Override
-    public boolean isCredentialsNonExpired() {
-        return true;
-    }
-
-    @Override
-    public boolean isEnabled() {
-        return true;
-    }
 }

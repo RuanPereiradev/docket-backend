@@ -1,5 +1,7 @@
 package com.pm.docket.auth.repository;
 
+import jakarta.validation.constraints.NotBlank;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Repository;
@@ -25,8 +27,9 @@ public class TokenRepository {
     private long refreshTokenExpirationMs;
 
     @Value("${jwt.mfaTokenExpiration}")
-    private long mfaTokenExpirationMs;
+    private long mfaTokenExpiration;
 
+    @Autowired
     public TokenRepository (RedisTemplate<String, Object> redisTemplate) {
         this.redisTemplate = redisTemplate;
     }
@@ -66,6 +69,65 @@ public class TokenRepository {
         String refreshToken = getRefreshToken(username);
 
         String accessToken = ACCESS_TOKEN_KEY_PREFIX + ":" + username;
+        String refreshKey = REFRESH_TOKEN_KEY_PREFIX + ":" + username;
+
+        redisTemplate.delete(accessKey);
+        redisTemplate.delete(refreshKey);
+
+        if(accessToken != null){
+            blacklistAccessToken(accessToken, jwtExpirationMs);
+        }
+        if(refreshToken != null){
+            blacklistRefreshToken(refreshToken, refreshTokenExpirationMs);
+        }
     }
 
+    public void removeAccessToken(String username) {
+        String accessToken = getAccessToken(username);
+        String accessKey = ACCESS_TOKEN_KEY_PREFIX + username;
+        redisTemplate.delete(accessToken);
+
+        if(accessToken != null){
+            blacklistAccessToken(accessKey, jwtExpirationMs);
+        }
+    }
+
+    public void blacklistAccessToken(String accessToken, long expirationTimeInMillis) {
+        String key = ACCESS_BLACKLIST_PREFIX + accessToken;
+        redisTemplate.opsForValue().set(key, "blacklisted");
+        redisTemplate.expire(key, expirationTimeInMillis, TimeUnit.MILLISECONDS);
+    }
+
+    private void blacklistRefreshToken(String refreshToken, long refreshTokenExpirationMillis) {
+        String key = REFRESH_BLACKLIST_PREFIX + refreshToken;
+        redisTemplate.opsForValue().set(key, "blacklisted");
+        redisTemplate.expire(key, refreshTokenExpirationMillis, TimeUnit.MILLISECONDS);
+    }
+
+    public boolean isAccessTokenBlackListed(String token){
+        String key = ACCESS_BLACKLIST_PREFIX + token;
+        return Boolean.TRUE.equals(redisTemplate.hasKey(key));
+    }
+
+    public boolean isRefreshTokenBlackListed(String token){
+        String key = REFRESH_BLACKLIST_PREFIX + token;
+        return Boolean.TRUE.equals(redisTemplate.hasKey(key));
+    }
+
+    public void storeMfaToken(String mfaToken, String username){
+        String accessKey = MFA_PENDING_PREFIX + mfaToken;
+        redisTemplate.opsForValue().set(accessKey, username);
+
+        redisTemplate.expire(accessKey, mfaTokenExpiration, TimeUnit.MILLISECONDS);
+    }
+
+    public String getMfaToken(@NotBlank(message = "MFA token cannot be blank") String mfaToken){
+        String accessKey = MFA_PENDING_PREFIX + mfaToken;
+        return getToken(accessKey);
+    }
+
+    public void removeMfaToken(@NotBlank(message = "MFA token cannot be blank") String mfaToken){
+        String accessKey = MFA_PENDING_PREFIX + mfaToken;
+        redisTemplate.delete(accessKey);
+    }
 }

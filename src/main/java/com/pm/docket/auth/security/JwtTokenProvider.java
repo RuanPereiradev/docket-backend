@@ -1,6 +1,6 @@
-package com.pm.docket.auth.Security;
+package com.pm.docket.auth.security;
 
-import com.pm.docket.auth.dto.TokenPair;
+import com.pm.docket.auth.dto.response.TokenPair;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SignatureException;
@@ -42,6 +42,7 @@ public class JwtTokenProvider {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
+        assert userPrincipal != null;
         return generateToken(userPrincipal.getUsername(), jwtExpirationMs, null);
     }
 
