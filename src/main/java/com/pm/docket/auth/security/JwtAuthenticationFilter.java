@@ -35,12 +35,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException{
 
+        SecurityContextHolder.clearContext();
         try{
            String jwt = getJwtFromRequest(request);
+           logger.info("JWT recebido: {}");
 
            if(StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)){
                String username = tokenProvider.getUsernameFromToken(jwt);
+               logger.info("Username do token: {}");
+
                String storedToken = tokenRepository.getAccessToken(username);
+               logger.info("Stored token: {}");
+
                if(storedToken == null || !storedToken.equals(jwt)){
                    logger.warn("Token mismatch for user: {}");
                    filterChain.doFilter(request, response);
@@ -63,6 +69,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private String getJwtFromRequest(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");
-        return tokenProvider.extractTokenFromHeader(bearerToken);
+        logger.info("Header Authorization bruto: [{}]");
+
+        String token = tokenProvider.extractTokenFromHeader(bearerToken);
+        return token;
     }
 }

@@ -1,3 +1,11 @@
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  default-produces-media-type: application/json
+
 spring:
   application:
     name: docket-auth
@@ -10,16 +18,16 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     show-sql: true
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
 
   data:
     redis:
       host: localhost
-      port: 6379
+      port: 6380
       password: docket_redis_password
 
 jwt:
@@ -27,13 +35,34 @@ jwt:
   issuer: docket-auth
   expiration: 900000
   refreshExpiration: 604800000
-  mfaTokenExpiration: 300
+  mfaTokenExpiration: 300000
 
 app:
-  mfaTokenExpiration: 300
   security:
     encryption-key: nxSKYw1f7OG0EqCkOEAA2zKLOwxgf3Rl5fP95RRjhWg=
 
 mfa:
   app:
     name: Docket MFA
+
+rate-limit:
+  enabled: true
+  rules:
+    - path: "/api/auth/login"
+      max-requests: 5
+      window-seconds: 60
+    - path: "/api/auth/register"
+      max-requests: 3
+      window-seconds: 60
+    - path: "/api/auth/verify/mfa"
+      max-requests: 5
+      window-seconds: 60
+    - path: "/api/mfa/setup"
+      max-requests: 10
+      window-seconds: 60
+    - path: "/api/mfa/confirm"
+      max-requests: 10
+      window-seconds: 60
+    - path: "/**"
+      max-requests: 100
+      window-seconds: 60

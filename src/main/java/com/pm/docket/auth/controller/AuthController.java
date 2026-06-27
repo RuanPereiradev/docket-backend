@@ -5,24 +5,24 @@ import com.pm.docket.auth.dto.request.RefreshTokenRequest;
 import com.pm.docket.auth.dto.request.RegistrationRequest;
 import com.pm.docket.auth.dto.request.VerificationRequest;
 import com.pm.docket.auth.dto.response.AuthenticationResponse;
+import com.pm.docket.auth.security.JwtTokenProvider;
 import com.pm.docket.auth.service.AuthService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
+@Tag(name = "Authentication", description = "Login, resister, logout and refresh Endpoints")
 @Slf4j
 public class AuthController {
 
     private final AuthService authService;
-
+    private final JwtTokenProvider jwtTokenProvider;
 
     @PostMapping("/register")
     public ResponseEntity<?> registerNewUser(@Valid @RequestBody RegistrationRequest registrationRequest){
@@ -42,8 +42,8 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<?> logout(){
-        authService.logout();
+    public ResponseEntity<?> logout(@RequestHeader("Authorization") String authHeader){
+        authService.logout(authHeader);
         return ResponseEntity.ok("Logged out successfully");
     }
 

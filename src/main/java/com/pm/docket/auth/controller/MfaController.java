@@ -8,9 +8,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import javax.crypto.BadPaddingException;
 import javax.crypto.IllegalBlockSizeException;
@@ -27,14 +25,17 @@ public class MfaController {
     private final MfaService mfaService;
     private final AuthService authService;
 
+    @PostMapping("/setup")
     public ResponseEntity<MfaSetupResponse> setupMFA(Principal principal) throws InvalidAlgorithmParameterException, NoSuchPaddingException, IllegalBlockSizeException, NoSuchAlgorithmException, BadPaddingException, InvalidKeyException{
         MfaSetupResponse response = mfaService.setupMfa(principal.getName());
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/confirm")
     public ResponseEntity<String> confirmMfa(
             Principal principal,
-            @Valid @RequestBody MfaConfirmRequest confirmRequest){
+            @Valid @RequestBody MfaConfirmRequest confirmRequest,
+            @RequestHeader("Authorization") String authHeader){
         boolean confirmed = mfaService.confirmMfa(principal.getName(), confirmRequest);
 
         if(!confirmed){
@@ -42,7 +43,7 @@ public class MfaController {
                     .body("Invalid MFA code");
         }
 
-        authService.logout();
+        authService.logout(authHeader);
 
         return ResponseEntity.ok("MFA confirmed successfully");
     }

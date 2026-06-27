@@ -68,8 +68,8 @@ public class AuthService {
     public AuthenticationResponse register(RegistrationRequest registration){
         userRepository.findByUsername(registration.username())
                 .ifPresent(user -> {
-            throw new RuntimeException("Username already exists");
-        });
+                    throw new RuntimeException("Username already exists");
+                });
 
         User user = new User();
         user.setUsername(registration.username());
@@ -81,13 +81,11 @@ public class AuthService {
 
         return authenticateUser(registration.username(), registration.password());
     }
-    //ok
 
     public AuthenticationResponse login(LoginRequest loginRequest) {
         return authenticateUser(loginRequest.username(), loginRequest.password());
     }
 
-    //ok
     private AuthenticationResponse authenticateUser(String username, String password) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
@@ -96,18 +94,13 @@ public class AuthService {
                 )
         );
 
-        //ok
-
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
         if(user.isMfaEnable()) {
-            //generate uuid
             String mfaToken = UUID.randomUUID().toString();
-            // store it to redis cache
             tokenRepository.storeMfaToken(mfaToken, user.getUsername());
 
-            //response
             return new AuthenticationResponse(
                     null,
                     null,
@@ -117,13 +110,10 @@ public class AuthService {
             );
 
         } else {
-            // Set authentication in security context
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
-            //Generate Jwt token pair (access + refresh)
             TokenPair tokenPair = jwtTokenProvider.generateTokenPair(authentication);
 
-            //Store token in redis
             UserDetails userDetails = (UserDetails) authentication.getPrincipal();
 
             tokenRepository.storeTokens(
@@ -135,8 +125,8 @@ public class AuthService {
             );
 
             return new AuthenticationResponse(
-                    tokenPair.refreshToken(),
                     tokenPair.accessToken(),
+                    tokenPair.refreshToken(),
                     null,
                     false,
                     false
@@ -144,114 +134,104 @@ public class AuthService {
         }
     }
 
-    public void logout() {
-        //Get Current authenticated User
-        var userDetails = (UserDetails) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        //Remove all tokens for this user
-        tokenRepository.removeAllTokens(userDetails.getUsername() );
+    public void logout(String authHeader) {
+        String token = jwtTokenProvider.extractTokenFromHeader(authHeader);
+        String username = jwtTokenProvider.getUsernameFromToken(token);
+        tokenRepository.removeAllTokens(username);
     }
 
     public ResponseEntity<?> refreshToken(String refreshToken){
-        //Validate the refresh token
         if(!jwtTokenProvider.validateToken(refreshToken)){
             return ResponseEntity.badRequest().body("Invalid refresh token");
         }
 
-            //check if token blacklisted
         if(tokenRepository.isRefreshTokenBlackListed(refreshToken)){
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Refresh token has been revoked");
         }
 
-            //Extract the username from refresh token
-            String username = jwtTokenProvider.getUsernameFromToken(refreshToken);
+        String username = jwtTokenProvider.getUsernameFromToken(refreshToken);
 
-            //Verify token matches stored token for user
-            String storedRefreshToken = tokenRepository.getRefreshToken(username);
+        String storedRefreshToken = tokenRepository.getRefreshToken(username);
 
-            if(storedRefreshToken == null || !storedRefreshToken.equals(refreshToken)){
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body("Refresh token mismatch");
-            }
-
-            UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-            //Create new authentication object
-            UsernamePasswordAuthenticationToken authToken =
-                    new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-
-            String newAccessToken = jwtTokenProvider.generateAccessToken(authToken);
-
-            //Update access token in redis
-            tokenRepository.removeAccessToken(username);
-            tokenRepository.storeTokens(
-                    username,
-                    newAccessToken,
-                    refreshToken,
-                    jwtExpirationMs,
-                    refreshTokenExpirationMs
-            );
-
-            return ResponseEntity.ok(new AuthenticationResponse(
-                    newAccessToken,
-                    refreshToken,
-                    null,
-                    false,
-                    false
-            ));
-    }
-        public AuthenticationResponse verifyMfa(VerificationRequest verificationRequest){
-            String username = tokenRepository.getMfaToken(verificationRequest.mfaToken());
-
-            User user = userRepository.findByUsername(username)
-                    .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-
-            if(!user.isMfaEnable()){
-                throw new RuntimeException("MFA is disabled for user: "+ username);
-            }
-            if(user.getMfaSecret() == null){
-                throw new RuntimeException("MFA secret is disabled for user: "+ username);
-            }
-
-            String decryptedSecret = encryptionService.decrypt(user.getMfaSecret());
-            //secret, code
-            if(!totpUtil.verifyCode(decryptedSecret, verificationRequest.code())){
-                throw new RuntimeException("Invalid MFA code for user: "+ username);
-            }
-
-            //1. Authenticate the user
-            UserDetails u = org.springframework.security.core.userdetails.User
-                    .withUsername(user.getUsername())
-                    .password(user.getPassword())
-                    .authorities(user.getRole().name())
-                    .build();
-
-            Authentication auth = new UsernamePasswordAuthenticationToken(
-                    u,
-                    null,
-                    u.getAuthorities()
-            );
-
-            //2. Generate the token pair
-            TokenPair tokenPair = jwtTokenProvider.generateTokenPair(auth);
-            //3. Store the token in the redis
-            tokenRepository.storeTokens(
-                    u.getUsername(),
-                    tokenPair.accessToken(),
-                    tokenPair.refreshToken(),
-                    tokenPair.accessTokenExpirationMs(),
-                    tokenPair.refreshTokenExpirationMs()
-            );
-
-            //4. Remove the mfa token from redis
-            tokenRepository.removeMfaToken(verificationRequest.mfaToken());
-
-            return new AuthenticationResponse(
-                    tokenPair.refreshToken(),
-                    tokenPair.accessToken(),
-                    null,
-                    true,
-                    true
-            );
+        if(storedRefreshToken == null || !storedRefreshToken.equals(refreshToken)){
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("Refresh token mismatch");
         }
+
+        UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+
+        UsernamePasswordAuthenticationToken authToken =
+                new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+
+        String newAccessToken = jwtTokenProvider.generateAccessToken(authToken);
+
+        tokenRepository.removeAccessToken(username);
+        tokenRepository.storeTokens(
+                username,
+                newAccessToken,
+                refreshToken,
+                jwtExpirationMs,
+                refreshTokenExpirationMs
+        );
+
+        return ResponseEntity.ok(new AuthenticationResponse(
+                newAccessToken,
+                refreshToken,
+                null,
+                false,
+                false
+        ));
+    }
+
+    public AuthenticationResponse verifyMfa(VerificationRequest verificationRequest){
+        String username = tokenRepository.getMfaToken(verificationRequest.mfaToken());
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+
+        if(!user.isMfaEnable()){
+            throw new RuntimeException("MFA is disabled for user: "+ username);
+        }
+        if(user.getMfaSecret() == null){
+            throw new RuntimeException("MFA secret is disabled for user: "+ username);
+        }
+
+        String decryptedSecret = encryptionService.decrypt(user.getMfaSecret());
+
+        if(!totpUtil.verifyCode(decryptedSecret, verificationRequest.code())){
+            throw new RuntimeException("Invalid MFA code for user: "+ username);
+        }
+
+        UserDetails u = org.springframework.security.core.userdetails.User
+                .withUsername(user.getUsername())
+                .password(user.getPassword())
+                .authorities(user.getRole().name())
+                .build();
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                u,
+                null,
+                u.getAuthorities()
+        );
+
+        TokenPair tokenPair = jwtTokenProvider.generateTokenPair(auth);
+
+        tokenRepository.storeTokens(
+                u.getUsername(),
+                tokenPair.accessToken(),
+                tokenPair.refreshToken(),
+                tokenPair.accessTokenExpirationMs(),
+                tokenPair.refreshTokenExpirationMs()
+        );
+
+        tokenRepository.removeMfaToken(verificationRequest.mfaToken());
+
+        return new AuthenticationResponse(
+                tokenPair.accessToken(),
+                tokenPair.refreshToken(),
+                null,
+                false,
+                true
+        );
+    }
 }
-
-

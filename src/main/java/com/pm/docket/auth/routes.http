@@ -1,0 +1,129 @@
+### Variáveis
+@baseUrl = http://localhost:8080
+@username = euzebio
+@password = 123456
+@email = euzebio@email.com
+@role = USER
+
+
+### Registrar novo usuário
+# Resposta esperada: accessToken, refreshToken, mfaRequired=false
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}",
+  "role": "{{role}}",
+  "email": "{{email}}"
+}
+
+> {%
+    client.global.set("accessToken", response.body.accessToken);
+    client.global.set("refreshToken", response.body.refreshToken);
+    client.global.set("mfaRequired", response.body.mfaRequired);
+%}
+
+
+
+### Login do usuário
+# Resposta esperada: accessToken, refreshToken
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+> {%
+    client.global.set("accessToken", response.body.accessToken);
+    client.global.set("refreshToken", response.body.refreshToken);
+%}
+
+
+
+### Ativar MFA (gera QR Code + secret)
+# Resposta esperada: secret, qrCodeUri, qrCodeImage
+POST {{baseUrl}}/api/mfa/setup
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+> {%
+    client.global.set("mfaSecret", response.body.secret);
+    client.global.set("qrCodeUri", response.body.qrCodeUri);
+    client.global.set("qrCodeImage", response.body.qrCodeImage);
+%}
+
+
+
+### Confirmar MFA com código do Google Authenticator
+# Substitua o "code" abaixo pelo código de 6 dígitos do app
+POST {{baseUrl}}/api/mfa/confirm
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "code": "435847"
+}
+
+
+
+### Login (agora retorna mfaToken em vez de tokens)
+# Resposta esperada: mfaToken, mfaRequired=true, mfaVerified=false
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+> {%
+    client.global.set("mfaToken", response.body.mfaToken);
+%}
+
+
+### Verificar MFA e receber tokens finais
+# Substitua o "code" pelo código atual do app
+POST {{baseUrl}}/api/auth/verify/mfa
+Content-Type: application/json
+
+{
+  "mfaToken": "{{mfaToken}}",
+  "code": "626586"
+}
+
+> {%
+    client.global.set("accessToken", response.body.accessToken);
+    client.global.set("refreshToken", response.body.refreshToken);
+%}
+
+
+
+### Renovar accessToken usando refreshToken
+POST {{baseUrl}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+> {%
+    client.global.set("accessToken", response.body.accessToken);
+%}
+
+
+### Logout (invalida todos os tokens no Redis)
+POST {{baseUrl}}/api/auth/logout
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+# ---------------------------------------------------------
+# 9. TESTE DE ENDPOINT PROTEGIDO (exemplo)
+# ---------------------------------------------------------
+
+### Endpoint protegido (testar se JWT está funcionando)
+# Ajuste o path conforme sua aplicação
+GET {{baseUrl}}/api/protected
+Authorization: Bearer {{accessToken}}

@@ -3,7 +3,7 @@ package com.pm.docket.auth.repository;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.util.concurrent.TimeUnit;
@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit;
 @Repository
 public class TokenRepository {
 
-    private final RedisTemplate<String, Object> redisTemplate;
+    private final StringRedisTemplate redisTemplate;
 
     private static final String ACCESS_TOKEN_KEY_PREFIX = "access_token";
     private static final String REFRESH_TOKEN_KEY_PREFIX = "refresh_token";
@@ -30,7 +30,7 @@ public class TokenRepository {
     private long mfaTokenExpiration;
 
     @Autowired
-    public TokenRepository (RedisTemplate<String, Object> redisTemplate) {
+    public TokenRepository (StringRedisTemplate redisTemplate) {
         this.redisTemplate = redisTemplate;
     }
 
@@ -44,7 +44,7 @@ public class TokenRepository {
         redisTemplate.opsForValue().set(accessKey, accessToken);
         redisTemplate.expire(accessKey, accessTokenExpiration, TimeUnit.MILLISECONDS);
 
-        String refreshKey = ACCESS_TOKEN_KEY_PREFIX + ":" + username;
+        String refreshKey = REFRESH_TOKEN_KEY_PREFIX + ":" + username;
         redisTemplate.opsForValue().set(refreshKey, refreshToken);
         redisTemplate.expire(refreshKey, refreshTokenExpiration, TimeUnit.MILLISECONDS);
     }
@@ -55,7 +55,7 @@ public class TokenRepository {
     }
 
     public String getRefreshToken(String username) {
-        String refreshKey = ACCESS_TOKEN_KEY_PREFIX + ":" + username;
+        String refreshKey = REFRESH_TOKEN_KEY_PREFIX + ":" + username;
         return getToken(refreshKey);
     }
 
@@ -83,8 +83,9 @@ public class TokenRepository {
     }
 
     public void removeAccessToken(String username) {
+        String accessKey = ACCESS_TOKEN_KEY_PREFIX + ":" + username;
         String accessToken = getAccessToken(username);
-        String accessKey = ACCESS_TOKEN_KEY_PREFIX + username;
+
         redisTemplate.delete(accessToken);
 
         if(accessToken != null){
